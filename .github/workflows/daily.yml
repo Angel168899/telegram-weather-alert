@@ -1,9 +1,9 @@
 
-name: Telegram Weather and Holiday Alerts
+name: Daily Telegram Notification
 
 on:
   schedule:
-    # 每天台灣時間上午 8 點（UTC 00:00）
+    # 每天台灣時間上午 8 點執行
     - cron: "0 0 * * *"
   workflow_dispatch:
 
@@ -17,22 +17,40 @@ jobs:
     steps:
       - name: 下載專案程式碼
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: 設定 Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: 執行天氣與停班停課通知
+      - name: 安裝必要套件
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: 執行 Telegram 通知程式
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python main.py
+        run: |
+          python main.py
 
-      - name: 儲存公告通知紀錄
+      - name: 儲存通知紀錄
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sent_ids.json
-          git diff --cached --quiet || git commit -m "Update notification records"
-          git push
+
+          if [ -f sent_ids.json ]; then
+            git add sent_ids.json
+
+            if ! git diff --cached --quiet; then
+              git commit -m "Update sent notification records"
+              git push
+            else
+              echo "通知紀錄沒有變更，不需要儲存。"
+            fi
+          else
+            echo "目前沒有 sent_ids.json，略過儲存紀錄。"
+          fi
